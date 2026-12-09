@@ -1,22 +1,9 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json.Serialization;
 
 namespace OpenWeatherMap.Cache.Models;
-
-[JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(ApiWeatherResult))]
-[JsonSerializable(typeof(ApiCoord))]
-[JsonSerializable(typeof(ApiWeather))]
-[JsonSerializable(typeof(ApiMain))]
-[JsonSerializable(typeof(ApiWind))]
-[JsonSerializable(typeof(ApiClouds))]
-[JsonSerializable(typeof(ApiVolume))]
-[JsonSerializable(typeof(ApiSys))]
-internal partial class ApiWeatherResultJsonContext : JsonSerializerContext
-{
-}
 
 internal struct ApiCoord
 {
@@ -162,4 +149,17 @@ internal struct ApiWeatherResult
 
     [JsonPropertyName("cod")]
     public int Cod { get; set; }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = false, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(ApiWeatherResult))]
+[JsonSerializable(typeof(ApiCoord))]
+[JsonSerializable(typeof(ApiWeather))]
+[JsonSerializable(typeof(ApiMain))]
+[JsonSerializable(typeof(ApiWind))]
+[JsonSerializable(typeof(ApiClouds))]
+[JsonSerializable(typeof(ApiVolume))]
+[JsonSerializable(typeof(ApiSys))]
+internal partial class ApiWeatherResultJsonContext : JsonSerializerContext
+{
 }

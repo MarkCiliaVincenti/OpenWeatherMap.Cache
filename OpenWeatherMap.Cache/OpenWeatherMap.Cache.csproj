@@ -7,16 +7,16 @@
     <RepositoryUrl>https://github.com/MarkCiliaVincenti/OpenWeatherMap.Cache.git</RepositoryUrl>
     <PackageProjectUrl>https://github.com/MarkCiliaVincenti/OpenWeatherMap.Cache</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>3.0.3</Version>
+    <Version>3.0.4</Version>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Dependency updates and support for Runtime Async on .NET 11.0+.</PackageReleaseNotes>
+    <PackageReleaseNotes>Dependency updates and cleaning up code.</PackageReleaseNotes>
     <Description>An asynchronous .NET library that allows you to fetch &amp; cache current weather readings from the OpenWeather API, with built-in resiliency that can extend the cache lifetime in case the API is unreachable.</Description>
     <Copyright>© 2026 Mark Cilia Vincenti</Copyright>
     <PackageTags>OpenWeather,OpenWeatherMap,cache,weather,API,.NET Standard,netstandard</PackageTags>
     <RepositoryType>git</RepositoryType>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <AssemblyVersion>3.0.3.0</AssemblyVersion>
-    <FileVersion>3.0.3.0</FileVersion>
+    <AssemblyVersion>3.0.4.0</AssemblyVersion>
+    <FileVersion>3.0.4.0</FileVersion>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>
     <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>

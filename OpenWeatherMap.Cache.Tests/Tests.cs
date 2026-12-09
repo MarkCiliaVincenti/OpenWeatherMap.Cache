@@ -1,10 +1,6 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using OpenWeatherMap.Cache.Extensions;
-using OpenWeatherMap.Cache.Models;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -12,6 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using OpenWeatherMap.Cache.Extensions;
+using OpenWeatherMap.Cache.Models;
 using Xunit;
 
 namespace OpenWeatherMap.Cache.Tests;
@@ -20,7 +20,7 @@ public class Tests
 {
     private readonly string _apiKey;
 
-    public Tests()        
+    public Tests()
     {
         var config = new ConfigurationBuilder()
             .AddJsonFile("appsettings.json")
@@ -59,6 +59,7 @@ public class Tests
                     {
                         Interlocked.Increment(ref totalSuccessful);
                     }
+
                     if (readings.IsFromCache)
                     {
                         Interlocked.Increment(ref totalFromCache);
@@ -67,6 +68,7 @@ public class Tests
                     {
                         Interlocked.Increment(ref totalFromAPI);
                     }
+
                     return Task.CompletedTask;
                 }).ToList().AsParallel();
             await Task.WhenAll(tasks);
@@ -107,6 +109,7 @@ public class Tests
                     {
                         Interlocked.Increment(ref totalSuccessful);
                     }
+
                     if (readings.IsFromCache)
                     {
                         Interlocked.Increment(ref totalFromCache);
@@ -156,8 +159,6 @@ public class Tests
         Assert.False(second.ApiRequestMade);
     }
 
-    internal class InvalidQuery : ILocationQuery { }
-
     [Fact]
     public async Task GetReadingsAsync_ShouldThrowArgumentException_WhenInvalidLocationQuery()
     {
@@ -174,7 +175,7 @@ public class Tests
         using var cache = new OpenWeatherMapCache(_apiKey, 1000, logPath: tempDir);
         var location = new Location(48.8566, 2.3522);
 
-        var _ = await cache.GetReadingsAsync(location, TestContext.Current.CancellationToken);
+        _ = await cache.GetReadingsAsync(location, TestContext.Current.CancellationToken);
 
         var expectedFile = Path.Combine(tempDir, $"{location.Latitude.ToString(CultureInfo.InvariantCulture).Replace('.', '_')}-{location.Longitude.ToString(CultureInfo.InvariantCulture).Replace('.', '_')}.json");
         Assert.True(File.Exists(expectedFile));
@@ -192,7 +193,7 @@ public class Tests
         using var cache = new OpenWeatherMapCache(_apiKey, 1000, logPath: tempDir);
         var location = new Location(48.8566, 2.3522);
 
-        var _ = cache.GetReadings(location);
+        _ = cache.GetReadings(location);
 
         var expectedFile = Path.Combine(tempDir, $"{location.Latitude.ToString(CultureInfo.InvariantCulture).Replace('.', '_')}-{location.Longitude.ToString(CultureInfo.InvariantCulture).Replace('.', '_')}.json");
         Assert.True(File.Exists(expectedFile));
@@ -262,8 +263,8 @@ public class Tests
     }
 
     [Fact]
-    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "<Pending>")]
-    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "<Pending>")]
+    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "Test")]
+    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "Test")]
     public void LocationMatches()
     {
         var location1 = new Location(48.6371, -122.1237);
@@ -278,8 +279,8 @@ public class Tests
     }
 
     [Fact]
-    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "<Pending>")]
-    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "<Pending>")]
+    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "Test")]
+    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "Test")]
     public void ZipCodeMatches()
     {
         var location1 = new ZipCode("90210", "US");
@@ -294,8 +295,8 @@ public class Tests
     }
 
     [Fact]
-    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "<Pending>")]
-    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "<Pending>")]
+    [SuppressMessage("CodeQuality", "CA1508:Avoid dead conditional code", Justification = "Test")]
+    [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "Test")]
     public void CityMatches()
     {
         var location1 = new City("Beverly Hills", "US");
@@ -390,13 +391,11 @@ public class Tests
     public void AddOpenWeatherMapCache_DoesNotThrowException()
     {
         var services = new ServiceCollection();
-        services.AddOpenWeatherMapCache("", 1);
+        services.AddOpenWeatherMapCache(string.Empty, 1);
         var serviceProvider = services.BuildServiceProvider();
         var cache = serviceProvider.GetService<IOpenWeatherMapCache>();
         Assert.NotNull(cache);
     }
-
-    private class InheritedInvalidQuery : InvalidQuery { }
 
     [Fact]
     public void Unsupported_Inherited_ILocationQuery_ShouldThrowException()
@@ -404,5 +403,13 @@ public class Tests
         using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
         var invalidQuery = new InheritedInvalidQuery();
         Assert.Throws<ArgumentException>(() => cache.GetReadings(invalidQuery));
+    }
+
+    internal class InvalidQuery : ILocationQuery
+    {
+    }
+
+    private class InheritedInvalidQuery : InvalidQuery
+    {
     }
 }

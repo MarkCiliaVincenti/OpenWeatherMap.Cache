@@ -12,39 +12,39 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: |
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
             8.0.x
             11.0.100
-        
-    - name: Restore dependencies
-      run: dotnet restore
-      
-    - name: App Settings Variable Substitution
-      uses: microsoft/variable-substitution@v1
-      with:
-        files: '${{ github.workspace }}\OpenWeatherMap.Cache.Tests\appsettings.json'
-      env:
-        apiKey: ${{ secrets.API_KEY }}
-      
-    - name: Build
-      run: dotnet build --no-restore --configuration Release
 
-    - name: Test .NET 8.0
-      run: dotnet test OpenWeatherMap.Cache.Tests\OpenWeatherMap.Cache.Tests.csproj --framework net8.0 --no-restore --configuration Release -- --coverage --coverage-output-format cobertura --coverage-output net8.0.cobertura.xml --results-directory ${{ github.workspace }}\coverage
+      - name: Restore dependencies
+        run: dotnet restore
 
-    - name: Test .NET 11.0
-      run: dotnet test OpenWeatherMap.Cache.Tests\OpenWeatherMap.Cache.Tests.csproj --framework net11.0 --no-restore --configuration Release -- --coverage --coverage-output-format cobertura --coverage-output net11.0.cobertura.xml --results-directory ${{ github.workspace }}\coverage
+      - name: App Settings Variable Substitution
+        uses: microsoft/variable-substitution@v1
+        with:
+          files: '${{ github.workspace }}\OpenWeatherMap.Cache.Tests\appsettings.json'
+        env:
+          apiKey: ${{ secrets.API_KEY }}
 
-    - name: Code Coverage
-      uses: codecov/codecov-action@v5
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        directory: ${{ github.workspace }}\coverage
-        files: ${{ github.workspace }}\coverage\net8.0.cobertura.xml,${{ github.workspace }}\coverage\net11.0.cobertura.xml
-        disable_search: true
-        fail_ci_if_error: true
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test .NET 8.0
+        run: dotnet test OpenWeatherMap.Cache.Tests\OpenWeatherMap.Cache.Tests.csproj --framework net8.0 --no-restore --configuration Release -- --coverage --coverage-output-format cobertura --coverage-output net8.0.cobertura.xml --results-directory ${{ github.workspace }}\coverage
+
+      - name: Test .NET 11.0
+        run: dotnet test OpenWeatherMap.Cache.Tests\OpenWeatherMap.Cache.Tests.csproj --framework net11.0 --no-restore --configuration Release -- --coverage --coverage-output-format cobertura --coverage-output net11.0.cobertura.xml --results-directory ${{ github.workspace }}\coverage
+
+      - name: Code Coverage
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          directory: ${{ github.workspace }}\coverage
+          files: ${{ github.workspace }}\coverage\net8.0.cobertura.xml,${{ github.workspace }}\coverage\net11.0.cobertura.xml
+          disable_search: true
+          fail_ci_if_error: true

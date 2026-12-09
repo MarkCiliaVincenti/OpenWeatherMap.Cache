@@ -1,11 +1,6 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using AsyncKeyedLock;
-using Microsoft.Extensions.Caching.Memory;
-using OpenWeatherMap.Cache.Constants;
-using OpenWeatherMap.Cache.Models;
-using OpenWeatherMap.Cache.Services;
 using System;
 using System.Globalization;
 using System.IO;
@@ -15,24 +10,31 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
+using AsyncKeyedLock;
+using Microsoft.Extensions.Caching.Memory;
+using OpenWeatherMap.Cache.Constants;
+using OpenWeatherMap.Cache.Models;
+using OpenWeatherMap.Cache.Services;
 using static OpenWeatherMap.Cache.Enums;
 
 namespace OpenWeatherMap.Cache;
 
 /// <summary>
-/// Interface for <see cref="OpenWeatherMapCache"/>
+/// Interface for <see cref="OpenWeatherMapCache"/>.
 /// </summary>
 public interface IOpenWeatherMapCache : IDisposable
 {
     /// <inheritdoc cref="OpenWeatherMapCache.GetReadingsAsync"/>
-    ValueTask<Readings> GetReadingsAsync<T>(T locationQuery, CancellationToken cancellationToken = default) where T : ILocationQuery;
+    ValueTask<Readings> GetReadingsAsync<T>(T locationQuery, CancellationToken cancellationToken = default)
+        where T : ILocationQuery;
 
     /// <inheritdoc cref="OpenWeatherMapCache.GetReadings"/>
-    Readings GetReadings<T>(T locationQuery) where T : ILocationQuery;
+    Readings GetReadings<T>(T locationQuery)
+        where T : ILocationQuery;
 }
 
 /// <summary>
-/// Class for OpenWeatherMapCache
+/// Class for OpenWeatherMapCache.
 /// </summary>
 /// <remarks>
 /// Initializes a new instance of <see cref="OpenWeatherMapCache"/>.
@@ -45,9 +47,9 @@ public interface IOpenWeatherMapCache : IDisposable
 /// <param name="logPath">Logs the latest result for a given location to file. Defaults to null (disabled).</param>
 public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, FetchMode fetchMode = FetchMode.AlwaysUseLastMeasuredButExtendCache, int resiliencyPeriod = OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod, int timeout = OpenWeatherMapCacheDefaults.DefaultTimeout, string logPath = null) : IOpenWeatherMapCache, IDisposable
 {
+    private const string BASEWEATHERURI = "https://api.openweathermap.org/data/2.5/weather";
     private readonly MemoryCache _memoryCache = new(new MemoryCacheOptions());
     private readonly AsyncKeyedLocker<ILocationQuery> _asyncKeyedLocker = new();
-    private const string BASE_WEATHER_URI = "https://api.openweathermap.org/data/2.5/weather";
     private readonly NumberFormatInfo _numberFormatInfo = new() { NumberDecimalSeparator = "_" };
     private readonly HttpClientService _httpClientService = new(new DefaultHttpClientFactory(timeout));
     private readonly bool _loggingEnabled = !string.IsNullOrEmpty(logPath);
@@ -62,15 +64,15 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
     private string GetNextCacheBuster() => Interlocked.Increment(ref _cacheBusterCounter).ToString(CultureInfo.InvariantCulture);
 
     private string BuildWeatherUri(Location location) =>
-        $"{BASE_WEATHER_URI}?lat={location.Latitude.ToString(CultureInfo.InvariantCulture)}&lon={location.Longitude.ToString(CultureInfo.InvariantCulture)}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        $"{BASEWEATHERURI}?lat={location.Latitude.ToString(CultureInfo.InvariantCulture)}&lon={location.Longitude.ToString(CultureInfo.InvariantCulture)}&appid={apiKey}&cache={GetNextCacheBuster()}";
 
     private string BuildWeatherUri(ZipCode zipCode) =>
-        $"{BASE_WEATHER_URI}?zip={HttpUtility.UrlEncode(zipCode.Zip)},{HttpUtility.UrlEncode(zipCode.CountryCode)}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        $"{BASEWEATHERURI}?zip={HttpUtility.UrlEncode(zipCode.Zip)},{HttpUtility.UrlEncode(zipCode.CountryCode)}&appid={apiKey}&cache={GetNextCacheBuster()}";
 
     private string BuildWeatherUri(City city)
     {
         var countryPart = string.IsNullOrEmpty(city.CountryCode) ? string.Empty : $",{HttpUtility.UrlEncode(city.CountryCode)}";
-        return $"{BASE_WEATHER_URI}?q={HttpUtility.UrlEncode(city.CityName)}{countryPart}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        return $"{BASEWEATHERURI}?q={HttpUtility.UrlEncode(city.CityName)}{countryPart}&appid={apiKey}&cache={GetNextCacheBuster()}";
     }
 
     private ApiWeatherResult GetApiWeatherResultFromUri(string logFileName, string uri, int timeout)
@@ -179,7 +181,8 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
     private ValueTask<ApiWeatherResult> GetApiWeatherResultFromUriAsync(City city, string uri, int timeout, CancellationToken cancellationToken) =>
         GetApiWeatherResultFromUriAsync($"{city.CityName}-{city.CountryCode}.json", uri, timeout, cancellationToken);
 
-    private ApiWeatherResult GetApiWeatherResultFromLocationQuery<T>(T locationQuery) where T : ILocationQuery =>
+    private ApiWeatherResult GetApiWeatherResultFromLocationQuery<T>(T locationQuery)
+        where T : ILocationQuery =>
         locationQuery switch
         {
             Location location => GetApiWeatherResultFromUri(location, BuildWeatherUri(location), timeout),
@@ -188,7 +191,8 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
             _ => throw new ArgumentException("Unsupported type provided", nameof(locationQuery))
         };
 
-    private ValueTask<ApiWeatherResult> GetApiWeatherResultFromLocationQueryAsync<T>(T locationQuery, CancellationToken cancellationToken) where T : ILocationQuery =>
+    private ValueTask<ApiWeatherResult> GetApiWeatherResultFromLocationQueryAsync<T>(T locationQuery, CancellationToken cancellationToken)
+        where T : ILocationQuery =>
         locationQuery switch
         {
             Location location => GetApiWeatherResultFromUriAsync(location, BuildWeatherUri(location), timeout, cancellationToken),
@@ -200,10 +204,12 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
     /// <summary>
     /// Attempts to get the readings for the provided <see cref="Location"/>, <see cref="ZipCode"/> or <see cref="City"/>.
     /// </summary>
+    /// <typeparam name="T">The type of location query. Must implement <see cref="ILocationQuery"/>.</typeparam>
     /// <param name="locationQuery">The <see cref="Location"/>, <see cref="ZipCode"/> or <see cref="City"/> for which to get the readings.</param>
     /// <param name="cancellationToken">Optional <see cref="CancellationToken"/>.</param>
     /// <returns>A <see cref="Readings"/> object for the provided location, or the default value if the operation failed (<see cref="Readings.IsSuccessful"/> = false).</returns>
-    public async ValueTask<Readings> GetReadingsAsync<T>(T locationQuery, CancellationToken cancellationToken = default) where T : ILocationQuery
+    public async ValueTask<Readings> GetReadingsAsync<T>(T locationQuery, CancellationToken cancellationToken = default)
+        where T : ILocationQuery
     {
         using var _ = await _asyncKeyedLocker.LockAsync(locationQuery, cancellationToken, false).ConfigureAwait(false);
         var dateTime = DateTime.UtcNow;
@@ -233,6 +239,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
                     apiCache.FetchedTime = newValue.FetchedTime;
                     _memoryCache.Set(locationQuery, apiCache, CreateCacheEntryOptions(apiCache.FetchedTime));
                 }
+
                 apiCache.IsFromCache = false;
                 apiCache.ApiRequestMade = true;
                 return apiCache;
@@ -254,9 +261,11 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
     /// <summary>
     /// Attempts to get the readings for the provided <see cref="Location"/>, <see cref="ZipCode"/> or <see cref="City"/> by calling GetReadingsAsync synchronously (not ideal).
     /// </summary>
+    /// <typeparam name="T">The type of location query. Must implement <see cref="ILocationQuery"/>.</typeparam>
     /// <param name="locationQuery">The <see cref="Location"/>, <see cref="ZipCode"/> or <see cref="City"/> for which to get the readings.</param>
     /// <returns>A <see cref="Readings"/> object for the provided location, or the default value if the operation failed (<see cref="Readings.IsSuccessful"/> = false).</returns>
-    public Readings GetReadings<T>(T locationQuery) where T : ILocationQuery
+    public Readings GetReadings<T>(T locationQuery)
+        where T : ILocationQuery
     {
         using var _ = _asyncKeyedLocker.Lock(locationQuery);
         var dateTime = DateTime.UtcNow;
@@ -286,6 +295,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
                     apiCache.FetchedTime = newValue.FetchedTime;
                     _memoryCache.Set(locationQuery, apiCache, CreateCacheEntryOptions(apiCache.FetchedTime));
                 }
+
                 apiCache.IsFromCache = false;
                 apiCache.ApiRequestMade = true;
                 return apiCache;

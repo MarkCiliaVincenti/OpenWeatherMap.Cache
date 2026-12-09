@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #pragma warning disable IDE0130 // Namespace does not match folder structure
@@ -6,7 +6,7 @@ namespace OpenWeatherMap.Cache;
 #pragma warning restore IDE0130 // Namespace does not match folder structure
 
 /// <summary>
-/// Enumeration class for OpenWeatherMap.Cache
+/// Enumeration class for OpenWeatherMap.Cache.
 /// </summary>
 public static class Enums
 {
@@ -27,6 +27,7 @@ public static class Enums
         /// <br></br><br></br>IMPORTANT: Frequent calls may impact your API usage.
         /// </summary>
         AlwaysUseLastMeasured,
+
         /// <summary>
         /// If the time elapsed since the last fetch for the given location exceeds the cache period (i.e.
         /// a new API call is required) but is within the resiliency period (i.e. the previous readings are
@@ -36,6 +37,7 @@ public static class Enums
         /// value's fetched date and extends the cache lifetime.
         /// </summary>
         AlwaysUseLastMeasuredButExtendCache,
+
         /// <summary>
         /// If the time elapsed since the last fetch for the given location exceeds the cache period (i.e.
         /// a new API call is required) but is within the resiliency period (i.e. the previous readings are

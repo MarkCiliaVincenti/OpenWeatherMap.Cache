@@ -1,4 +1,4 @@
-// Copyright (c) All contributors.
+// Copyright (c) All contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System;
@@ -16,13 +16,32 @@ namespace OpenWeatherMap.Cache.Models;
 public readonly struct Location(double latitude, double longitude) : ILocationQuery, IEquatable<Location>
 {
     /// <summary>
-    /// The latitude of the <see cref="Location"/>.
+    /// Gets the latitude of the <see cref="Location"/>.
     /// </summary>
     public readonly double Latitude { get; } = latitude;
+
     /// <summary>
-    /// The longitude of the <see cref="Location"/>.
+    /// Gets the longitude of the <see cref="Location"/>.
     /// </summary>
     public readonly double Longitude { get; } = longitude;
+
+    /// <summary>
+    /// Determines whether two <see cref="Location"/> instances are equal.
+    /// </summary>
+    /// <param name="left">The first <see cref="Location"/> to compare.</param>
+    /// <param name="right">The second <see cref="Location"/> to compare.</param>
+    /// <returns><see langword="true"/> if the instances are equal; otherwise, <see langword="false"/>.</returns>
+    public static bool operator ==(Location left, Location right)
+        => left.Equals(right);
+
+    /// <summary>
+    /// Determines whether two <see cref="Location"/> instances are not equal.
+    /// </summary>
+    /// <param name="left">The first <see cref="Location"/> to compare.</param>
+    /// <param name="right">The second <see cref="Location"/> to compare.</param>
+    /// <returns><see langword="true"/> if the instances are not equal; otherwise, <see langword="false"/>.</returns>
+    public static bool operator !=(Location left, Location right)
+        => !(left == right);
 
     /// <inheritdoc cref="IEquatable{T}.Equals(T)"/>
     public bool Equals(Location other)
@@ -32,15 +51,10 @@ public readonly struct Location(double latitude, double longitude) : ILocationQu
     public override bool Equals(object obj)
         => obj is Location other && Equals(other);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Returns a hash code for this <see cref="Location"/>.
+    /// </summary>
+    /// <returns>A hash code for the current <see cref="Location"/>.</returns>
     public override int GetHashCode()
         => HashCode.Combine(Latitude, Longitude);
-
-    /// <inheritdoc />
-    public static bool operator ==(Location left, Location right)
-        => left.Equals(right);
-
-    /// <inheritdoc />
-    public static bool operator !=(Location left, Location right)
-        => !(left == right);
 }

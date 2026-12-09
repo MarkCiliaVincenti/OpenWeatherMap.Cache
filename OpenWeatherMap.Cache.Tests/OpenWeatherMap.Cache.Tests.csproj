@@ -6,6 +6,7 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
     <UserSecretsId>954e6d30-5cc0-4da2-847f-a5877815c35f</UserSecretsId>
+    <NoWarn>{$NoWarn};SA0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
