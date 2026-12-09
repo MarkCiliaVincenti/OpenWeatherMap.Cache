@@ -9,7 +9,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>3.0.4</Version>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageReleaseNotes>Dependency updates and cleaning up code.</PackageReleaseNotes>
+    <PackageReleaseNotes>Improved disposal logic, dependency updates and code cleaning.</PackageReleaseNotes>
     <Description>An asynchronous .NET library that allows you to fetch &amp; cache current weather readings from the OpenWeather API, with built-in resiliency that can extend the cache lifetime in case the API is unreachable.</Description>
     <Copyright>© 2026 Mark Cilia Vincenti</Copyright>
     <PackageTags>OpenWeather,OpenWeatherMap,cache,weather,API,.NET Standard,netstandard</PackageTags>

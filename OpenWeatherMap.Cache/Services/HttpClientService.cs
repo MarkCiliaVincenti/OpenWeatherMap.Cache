@@ -13,7 +13,7 @@ namespace OpenWeatherMap.Cache.Services;
 internal sealed class HttpClientService : IDisposable
 {
     private readonly HttpClient _httpClient;
-    private bool _disposedValue;
+    private bool _disposed;
 
     internal HttpClientService(IHttpClientFactory httpClientFactory)
     {
@@ -56,22 +56,14 @@ internal sealed class HttpClientService : IDisposable
         return client;
     }
 
-    private void Dispose(bool disposing)
-    {
-        if (!_disposedValue)
-        {
-            if (disposing)
-            {
-                _httpClient?.Dispose();
-            }
-
-            _disposedValue = true;
-        }
-    }
-
     public void Dispose()
     {
-        Dispose(disposing: true);
-        GC.SuppressFinalize(this);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _httpClient.Dispose();
+        _disposed = true;
     }
 }

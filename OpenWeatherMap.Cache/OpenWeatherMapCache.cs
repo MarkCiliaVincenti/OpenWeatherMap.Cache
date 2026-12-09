@@ -45,7 +45,7 @@ public interface IOpenWeatherMapCache : IDisposable
 /// <param name="resiliencyPeriod">The number of milliseconds to keep on using cache values if API is unavailable. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod"/>.</param>
 /// <param name="timeout">The number of milliseconds for the <see cref="WebRequest"/> timeout. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultTimeout"/>.</param>
 /// <param name="logPath">Logs the latest result for a given location to file. Defaults to null (disabled).</param>
-public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, FetchMode fetchMode = FetchMode.AlwaysUseLastMeasuredButExtendCache, int resiliencyPeriod = OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod, int timeout = OpenWeatherMapCacheDefaults.DefaultTimeout, string logPath = null) : IOpenWeatherMapCache, IDisposable
+public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, FetchMode fetchMode = FetchMode.AlwaysUseLastMeasuredButExtendCache, int resiliencyPeriod = OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod, int timeout = OpenWeatherMapCacheDefaults.DefaultTimeout, string logPath = null) : IOpenWeatherMapCache
 {
     private const string BASEWEATHERURI = "https://api.openweathermap.org/data/2.5/weather";
     private readonly MemoryCache _memoryCache = new(new MemoryCacheOptions());
@@ -54,7 +54,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
     private readonly HttpClientService _httpClientService = new(new DefaultHttpClientFactory(timeout));
     private readonly bool _loggingEnabled = !string.IsNullOrEmpty(logPath);
     private long _cacheBusterCounter;
-    private bool _disposedValue;
+    private bool _disposed;
 
     private static bool IsWithinPeriod(DateTime utcNow, DateTime fetchedTime, int periodMilliseconds) => utcNow <= fetchedTime.AddMilliseconds(periodMilliseconds);
 
@@ -314,27 +314,19 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         }
     }
 
-    private void Dispose(bool disposing)
-    {
-        if (!_disposedValue)
-        {
-            if (disposing)
-            {
-                _memoryCache?.Dispose();
-                _asyncKeyedLocker?.Dispose();
-                _httpClientService?.Dispose();
-            }
-
-            _disposedValue = true;
-        }
-    }
-
     /// <summary>
     /// Disposes the <see cref="OpenWeatherMapCache"/> instance.
     /// </summary>
     public void Dispose()
     {
-        Dispose(disposing: true);
-        GC.SuppressFinalize(this);
+        if (_disposed)
+        {
+            return;
+        }
+
+        _memoryCache.Dispose();
+        _asyncKeyedLocker.Dispose();
+        _httpClientService.Dispose();
+        _disposed = true;
     }
 }
