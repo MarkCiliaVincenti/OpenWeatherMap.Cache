@@ -36,43 +36,66 @@ public interface IOpenWeatherMapCache : IDisposable
 /// <summary>
 /// Class for OpenWeatherMapCache.
 /// </summary>
-/// <remarks>
-/// Initializes a new instance of <see cref="OpenWeatherMapCache"/>.
-/// </remarks>
-/// <param name="apiKey">The unique API key obtained from OpenWeatherMap.</param>
-/// <param name="apiCachePeriod">The number of milliseconds to cache for.</param>
-/// <param name="fetchMode">The mode of operation. Defaults to <see cref="FetchMode.AlwaysUseLastMeasuredButExtendCache"/>.</param>
-/// <param name="resiliencyPeriod">The number of milliseconds to keep on using cache values if API is unavailable. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod"/>.</param>
-/// <param name="timeout">The number of milliseconds for the <see cref="WebRequest"/> timeout. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultTimeout"/>.</param>
-/// <param name="logPath">Logs the latest result for a given location to file. Defaults to null (disabled).</param>
-public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, FetchMode fetchMode = FetchMode.AlwaysUseLastMeasuredButExtendCache, int resiliencyPeriod = OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod, int timeout = OpenWeatherMapCacheDefaults.DefaultTimeout, string logPath = null) : IOpenWeatherMapCache
+public sealed class OpenWeatherMapCache : IOpenWeatherMapCache
 {
     private const string BASEWEATHERURI = "https://api.openweathermap.org/data/2.5/weather";
     private readonly MemoryCache _memoryCache = new(new MemoryCacheOptions());
     private readonly AsyncKeyedLocker<ILocationQuery> _asyncKeyedLocker = new();
     private readonly NumberFormatInfo _numberFormatInfo = new() { NumberDecimalSeparator = "_" };
-    private readonly HttpClientService _httpClientService = new(new DefaultHttpClientFactory(timeout));
-    private readonly bool _loggingEnabled = !string.IsNullOrEmpty(logPath);
+    private readonly HttpClientService _httpClientService;
+    private readonly string _apiKey;
+    private readonly int _apiCachePeriod;
+    private readonly FetchMode _fetchMode;
+    private readonly int _resiliencyPeriod;
+    private readonly int _timeout;
+    private readonly string _logPath;
+    private readonly bool _loggingEnabled;
     private long _cacheBusterCounter;
     private bool _disposed;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OpenWeatherMapCache"/> class.
+    /// </summary>
+    /// <param name="apiKey">The unique API key obtained from OpenWeatherMap.</param>
+    /// <param name="apiCachePeriod">The number of milliseconds to cache for.</param>
+    /// <param name="fetchMode">The mode of operation. Defaults to <see cref="FetchMode.AlwaysUseLastMeasuredButExtendCache"/>.</param>
+    /// <param name="resiliencyPeriod">The number of milliseconds to keep on using cache values if API is unavailable. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod"/>.</param>
+    /// <param name="timeout">The number of milliseconds for the <see cref="WebRequest"/> timeout. Defaults to <see cref="OpenWeatherMapCacheDefaults.DefaultTimeout"/>.</param>
+    /// <param name="logPath">Logs the latest result for a given location to file. Defaults to null (disabled).</param>
+    public OpenWeatherMapCache(string apiKey, int apiCachePeriod, FetchMode fetchMode = FetchMode.AlwaysUseLastMeasuredButExtendCache, int resiliencyPeriod = OpenWeatherMapCacheDefaults.DefaultResiliencyPeriod, int timeout = OpenWeatherMapCacheDefaults.DefaultTimeout, string logPath = null)
+        : this(new DefaultHttpClientFactory(timeout), apiKey, apiCachePeriod, fetchMode, resiliencyPeriod, timeout, logPath)
+    {
+    }
+
+    internal OpenWeatherMapCache(IHttpClientFactory httpClientFactory, string apiKey, int apiCachePeriod, FetchMode fetchMode, int resiliencyPeriod, int timeout, string logPath)
+    {
+        _httpClientService = new HttpClientService(httpClientFactory);
+        _apiKey = apiKey;
+        _apiCachePeriod = apiCachePeriod;
+        _fetchMode = fetchMode;
+        _resiliencyPeriod = resiliencyPeriod;
+        _timeout = timeout;
+        _logPath = logPath;
+        _loggingEnabled = !string.IsNullOrEmpty(logPath);
+    }
 
     private static bool IsWithinPeriod(DateTime utcNow, DateTime fetchedTime, int periodMilliseconds) => utcNow <= fetchedTime.AddMilliseconds(periodMilliseconds);
 
     private MemoryCacheEntryOptions CreateCacheEntryOptions(DateTime fetchedTime)
-        => new() { AbsoluteExpiration = fetchedTime.AddMilliseconds(resiliencyPeriod) };
+        => new() { AbsoluteExpiration = fetchedTime.AddMilliseconds(_resiliencyPeriod) };
 
     private string GetNextCacheBuster() => Interlocked.Increment(ref _cacheBusterCounter).ToString(CultureInfo.InvariantCulture);
 
     private string BuildWeatherUri(Location location) =>
-        $"{BASEWEATHERURI}?lat={location.Latitude.ToString(CultureInfo.InvariantCulture)}&lon={location.Longitude.ToString(CultureInfo.InvariantCulture)}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        $"{BASEWEATHERURI}?lat={location.Latitude.ToString(CultureInfo.InvariantCulture)}&lon={location.Longitude.ToString(CultureInfo.InvariantCulture)}&appid={_apiKey}&cache={GetNextCacheBuster()}";
 
     private string BuildWeatherUri(ZipCode zipCode) =>
-        $"{BASEWEATHERURI}?zip={HttpUtility.UrlEncode(zipCode.Zip)},{HttpUtility.UrlEncode(zipCode.CountryCode)}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        $"{BASEWEATHERURI}?zip={HttpUtility.UrlEncode(zipCode.Zip)},{HttpUtility.UrlEncode(zipCode.CountryCode)}&appid={_apiKey}&cache={GetNextCacheBuster()}";
 
     private string BuildWeatherUri(City city)
     {
         var countryPart = string.IsNullOrEmpty(city.CountryCode) ? string.Empty : $",{HttpUtility.UrlEncode(city.CountryCode)}";
-        return $"{BASEWEATHERURI}?q={HttpUtility.UrlEncode(city.CityName)}{countryPart}&appid={apiKey}&cache={GetNextCacheBuster()}";
+        return $"{BASEWEATHERURI}?q={HttpUtility.UrlEncode(city.CityName)}{countryPart}&appid={_apiKey}&cache={GetNextCacheBuster()}";
     }
 
     private ApiWeatherResult GetApiWeatherResultFromUri(string logFileName, string uri, int timeout)
@@ -88,7 +111,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
 
             if (_loggingEnabled)
             {
-                File.WriteAllText(Path.Combine(logPath, logFileName), content);
+                File.WriteAllText(Path.Combine(_logPath, logFileName), content);
             }
 
             return JsonSerializer.Deserialize(content, ApiWeatherResultJsonContext.Default.ApiWeatherResult);
@@ -136,9 +159,9 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
                 var content = await streamReader.ReadToEndAsync().ConfigureAwait(false);
 #endif
 #if NETSTANDARD2_0
-                File.WriteAllText(Path.Combine(logPath, logFileName), content);
+                File.WriteAllText(Path.Combine(_logPath, logFileName), content);
 #else
-                await File.WriteAllTextAsync(Path.Combine(logPath, logFileName), content, cts.Token).ConfigureAwait(false);
+                await File.WriteAllTextAsync(Path.Combine(_logPath, logFileName), content, cts.Token).ConfigureAwait(false);
 #endif
                 return JsonSerializer.Deserialize(content, ApiWeatherResultJsonContext.Default.ApiWeatherResult);
             }
@@ -185,9 +208,9 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         where T : ILocationQuery =>
         locationQuery switch
         {
-            Location location => GetApiWeatherResultFromUri(location, BuildWeatherUri(location), timeout),
-            ZipCode zipCode => GetApiWeatherResultFromUri(zipCode, BuildWeatherUri(zipCode), timeout),
-            City city => GetApiWeatherResultFromUri(city, BuildWeatherUri(city), timeout),
+            Location location => GetApiWeatherResultFromUri(location, BuildWeatherUri(location), _timeout),
+            ZipCode zipCode => GetApiWeatherResultFromUri(zipCode, BuildWeatherUri(zipCode), _timeout),
+            City city => GetApiWeatherResultFromUri(city, BuildWeatherUri(city), _timeout),
             _ => throw new ArgumentException("Unsupported type provided", nameof(locationQuery))
         };
 
@@ -195,9 +218,9 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         where T : ILocationQuery =>
         locationQuery switch
         {
-            Location location => GetApiWeatherResultFromUriAsync(location, BuildWeatherUri(location), timeout, cancellationToken),
-            ZipCode zipCode => GetApiWeatherResultFromUriAsync(zipCode, BuildWeatherUri(zipCode), timeout, cancellationToken),
-            City city => GetApiWeatherResultFromUriAsync(city, BuildWeatherUri(city), timeout, cancellationToken),
+            Location location => GetApiWeatherResultFromUriAsync(location, BuildWeatherUri(location), _timeout, cancellationToken),
+            ZipCode zipCode => GetApiWeatherResultFromUriAsync(zipCode, BuildWeatherUri(zipCode), _timeout, cancellationToken),
+            City city => GetApiWeatherResultFromUriAsync(city, BuildWeatherUri(city), _timeout, cancellationToken),
             _ => throw new ArgumentException("Unsupported type provided", nameof(locationQuery))
         };
 
@@ -215,7 +238,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         var dateTime = DateTime.UtcNow;
         var found = _memoryCache.TryGetValue(locationQuery, out Readings apiCache);
 
-        if (found && IsWithinPeriod(dateTime, apiCache.FetchedTime, apiCachePeriod))
+        if (found && IsWithinPeriod(dateTime, apiCache.FetchedTime, _apiCachePeriod))
         {
             apiCache.IsFromCache = true;
             apiCache.ApiRequestMade = false;
@@ -227,14 +250,14 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
             var apiWeatherResult = await GetApiWeatherResultFromLocationQueryAsync(locationQuery, cancellationToken).ConfigureAwait(false);
             var newValue = new Readings(apiWeatherResult) { ApiRequestMade = true };
 
-            if (!found || !apiCache.IsSuccessful || fetchMode == FetchMode.AlwaysUseLastFetchedValue || newValue.MeasuredTime >= apiCache.MeasuredTime)
+            if (!found || !apiCache.IsSuccessful || _fetchMode == FetchMode.AlwaysUseLastFetchedValue || newValue.MeasuredTime >= apiCache.MeasuredTime)
             {
                 _memoryCache.Set(locationQuery, newValue, CreateCacheEntryOptions(newValue.FetchedTime));
                 return newValue;
             }
             else
             {
-                if (fetchMode == FetchMode.AlwaysUseLastMeasuredButExtendCache)
+                if (_fetchMode == FetchMode.AlwaysUseLastMeasuredButExtendCache)
                 {
                     apiCache.FetchedTime = newValue.FetchedTime;
                     _memoryCache.Set(locationQuery, apiCache, CreateCacheEntryOptions(apiCache.FetchedTime));
@@ -247,7 +270,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         }
         catch (OpenWeatherMapCacheException exception)
         {
-            if (found && apiCache.IsSuccessful && IsWithinPeriod(dateTime, apiCache.FetchedTime, resiliencyPeriod))
+            if (found && apiCache.IsSuccessful && IsWithinPeriod(dateTime, apiCache.FetchedTime, _resiliencyPeriod))
             {
                 apiCache.IsFromCache = true;
                 apiCache.ApiRequestMade = false;
@@ -271,7 +294,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         var dateTime = DateTime.UtcNow;
         var found = _memoryCache.TryGetValue(locationQuery, out Readings apiCache);
 
-        if (found && IsWithinPeriod(dateTime, apiCache.FetchedTime, apiCachePeriod))
+        if (found && IsWithinPeriod(dateTime, apiCache.FetchedTime, _apiCachePeriod))
         {
             apiCache.IsFromCache = true;
             apiCache.ApiRequestMade = false;
@@ -283,14 +306,14 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
             var apiWeatherResult = GetApiWeatherResultFromLocationQuery(locationQuery);
             var newValue = new Readings(apiWeatherResult) { ApiRequestMade = true };
 
-            if (!found || !apiCache.IsSuccessful || fetchMode == FetchMode.AlwaysUseLastFetchedValue || newValue.MeasuredTime >= apiCache.MeasuredTime)
+            if (!found || !apiCache.IsSuccessful || _fetchMode == FetchMode.AlwaysUseLastFetchedValue || newValue.MeasuredTime >= apiCache.MeasuredTime)
             {
                 _memoryCache.Set(locationQuery, newValue, CreateCacheEntryOptions(newValue.FetchedTime));
                 return newValue;
             }
             else
             {
-                if (fetchMode == FetchMode.AlwaysUseLastMeasuredButExtendCache)
+                if (_fetchMode == FetchMode.AlwaysUseLastMeasuredButExtendCache)
                 {
                     apiCache.FetchedTime = newValue.FetchedTime;
                     _memoryCache.Set(locationQuery, apiCache, CreateCacheEntryOptions(apiCache.FetchedTime));
@@ -303,7 +326,7 @@ public sealed class OpenWeatherMapCache(string apiKey, int apiCachePeriod, Fetch
         }
         catch (OpenWeatherMapCacheException exception)
         {
-            if (found && apiCache.IsSuccessful && IsWithinPeriod(dateTime, apiCache.FetchedTime, resiliencyPeriod))
+            if (found && apiCache.IsSuccessful && IsWithinPeriod(dateTime, apiCache.FetchedTime, _resiliencyPeriod))
             {
                 apiCache.IsFromCache = true;
                 apiCache.ApiRequestMade = false;

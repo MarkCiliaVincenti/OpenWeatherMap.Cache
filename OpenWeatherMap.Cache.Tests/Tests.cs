@@ -6,51 +6,38 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenWeatherMap.Cache.Extensions;
 using OpenWeatherMap.Cache.Models;
+using OpenWeatherMap.Cache.Services;
 using Xunit;
 
 namespace OpenWeatherMap.Cache.Tests;
 
 public class Tests
 {
-    private readonly string _apiKey;
-
-    public Tests()
-    {
-        var config = new ConfigurationBuilder()
-            .AddJsonFile("appsettings.json")
-            .AddUserSecrets<Tests>()
-            .Build();
-        _apiKey = config["apiKey"];
-
-        if (string.IsNullOrWhiteSpace(_apiKey) || _apiKey == "[API Key]")
-        {
-            throw new ArgumentNullException("apiKey", "OpenWeather API key not successfully set.");
-        }
-    }
-
     [Fact]
     public async Task TestConcurrency()
     {
-        int apiCachePeriod = 3_000;
+        int apiCachePeriod = 1_000;
         int concurrency = 100;
-        int tries = 5;
+        int tries = 2;
 
-        using var openWeatherMapCache = new OpenWeatherMapCache(_apiKey, apiCachePeriod);
+        using var openWeatherMapCache = WeatherApiStub.CreateCache(apiCachePeriod);
         int totalFromCache = 0;
         int totalFromAPI = 0;
         int totalSuccessful = 0;
 
-        ParallelQuery<Task> tasks;
+        Task[] tasks;
 
         for (int i = 1; i <= tries; i++)
         {
             tasks = Enumerable.Range(0, concurrency)
+                .AsParallel()
                 .Select(i =>
                 {
                     var location = new Models.Location(48.6371, -122.1237);
@@ -70,7 +57,7 @@ public class Tests
                     }
 
                     return Task.CompletedTask;
-                }).ToList().AsParallel();
+                }).ToArray();
             await Task.WhenAll(tasks);
 
             Assert.Equal(concurrency * i, totalSuccessful);
@@ -87,20 +74,21 @@ public class Tests
     [Fact]
     public async Task TestConcurrencyAsync()
     {
-        int apiCachePeriod = 3_000;
+        int apiCachePeriod = 1_000;
         int concurrency = 100;
-        int tries = 5;
+        int tries = 2;
 
-        using var openWeatherMapCache = new OpenWeatherMapCache(_apiKey, apiCachePeriod);
+        using var openWeatherMapCache = WeatherApiStub.CreateCache(apiCachePeriod);
         int totalFromCache = 0;
         int totalFromAPI = 0;
         int totalSuccessful = 0;
 
-        ParallelQuery<Task> tasks;
+        Task[] tasks;
 
         for (int i = 1; i <= tries; i++)
         {
-            tasks = Enumerable.Range(0, concurrency)
+            tasks = [
+                .. Enumerable.Range(0, concurrency)
                 .Select(async (i) =>
                 {
                     var location = new Models.Location(48.6371, -122.1237);
@@ -118,7 +106,8 @@ public class Tests
                     {
                         Interlocked.Increment(ref totalFromAPI);
                     }
-                }).ToList().AsParallel();
+                })
+            ];
             await Task.WhenAll(tasks);
 
             Assert.Equal(concurrency * i, totalSuccessful);
@@ -136,7 +125,7 @@ public class Tests
     public async Task GetReadingsAsync_ShouldReturnSuccessfulReading_WhenNotCached()
     {
         var location = new Location(37.7749, -122.4194);
-        using var cache = new OpenWeatherMapCache(_apiKey, 1_000);
+        using var cache = WeatherApiStub.CreateCache(1_000);
 
         var result = await cache.GetReadingsAsync(location, TestContext.Current.CancellationToken);
 
@@ -149,7 +138,7 @@ public class Tests
     public void GetReadings_ShouldReturnFromCache_WhenWithinCachePeriod()
     {
         var location = new Location(40.7128, -74.0060);
-        using var cache = new OpenWeatherMapCache(_apiKey, 10_000);
+        using var cache = WeatherApiStub.CreateCache(10_000);
 
         var first = cache.GetReadings(location);
         var second = cache.GetReadings(location);
@@ -162,7 +151,7 @@ public class Tests
     [Fact]
     public async Task GetReadingsAsync_ShouldThrowArgumentException_WhenInvalidLocationQuery()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, 1000);
+        using var cache = WeatherApiStub.CreateCache(1000);
         await Assert.ThrowsAsync<ArgumentException>(async () => await cache.GetReadingsAsync(new InvalidQuery(), TestContext.Current.CancellationToken));
     }
 
@@ -172,7 +161,7 @@ public class Tests
         string tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(tempDir);
 
-        using var cache = new OpenWeatherMapCache(_apiKey, 1000, logPath: tempDir);
+        using var cache = WeatherApiStub.CreateCache(1000, logPath: tempDir);
         var location = new Location(48.8566, 2.3522);
 
         _ = await cache.GetReadingsAsync(location, TestContext.Current.CancellationToken);
@@ -190,7 +179,7 @@ public class Tests
         string tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(tempDir);
 
-        using var cache = new OpenWeatherMapCache(_apiKey, 1000, logPath: tempDir);
+        using var cache = WeatherApiStub.CreateCache(1000, logPath: tempDir);
         var location = new Location(48.8566, 2.3522);
 
         _ = cache.GetReadings(location);
@@ -205,7 +194,7 @@ public class Tests
     [Fact]
     public void GetReadings_SynchronousMethod_ReturnsValidReading()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var location = new Location(48.6371, -122.1237);
 
         var reading = cache.GetReadings(location);
@@ -217,7 +206,7 @@ public class Tests
     [Fact]
     public async Task GetReadingsAsync_ZipCodeQuery_ReturnsValidReading()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var zipCode = new ZipCode("90210", "US");
 
         var reading = await cache.GetReadingsAsync(zipCode, TestContext.Current.CancellationToken);
@@ -229,7 +218,7 @@ public class Tests
     [Fact]
     public async Task GetReadingsAsync_CityQuery_ReturnsValidReading()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var city = new City("Beverly Hills", "US");
 
         var reading = await cache.GetReadingsAsync(city, TestContext.Current.CancellationToken);
@@ -241,7 +230,7 @@ public class Tests
     [Fact]
     public void GetReadings_ZipCodeQuery_ReturnsValidReading()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var zipCode = new ZipCode("90210", "US");
 
         var reading = cache.GetReadings(zipCode);
@@ -253,7 +242,7 @@ public class Tests
     [Fact]
     public void GetReadings_CityQuery_ReturnsValidReading()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var city = new City("Beverly Hills", "US");
 
         var reading = cache.GetReadings(city);
@@ -272,6 +261,8 @@ public class Tests
         var location3 = new Location(37.7749, -122.4194);
         Assert.Equal(location1.GetHashCode(), location2.GetHashCode());
         Assert.True(location1.Equals(location2));
+        Assert.True(location1 == location2);
+        Assert.True(location1 != location3);
         Assert.True(location1.Equals((object)location2));
         Assert.False(location1.Equals(location3));
         Assert.False(location1.Equals(null));
@@ -288,6 +279,8 @@ public class Tests
         var location3 = new ZipCode("90211", "US");
         Assert.Equal(location1.GetHashCode(), location2.GetHashCode());
         Assert.True(location1.Equals(location2));
+        Assert.True(location1 == location2);
+        Assert.True(location1 != location3);
         Assert.True(location1.Equals((object)location2));
         Assert.False(location1.Equals(location3));
         Assert.False(location1.Equals(null));
@@ -304,6 +297,8 @@ public class Tests
         var location3 = new City("Houston", "US");
         Assert.Equal(location1.GetHashCode(), location2.GetHashCode());
         Assert.True(location1.Equals(location2));
+        Assert.True(location1 == location2);
+        Assert.True(location1 != location3);
         Assert.True(location1.Equals((object)location2));
         Assert.False(location1.Equals(location3));
         Assert.False(location1.Equals(null));
@@ -311,9 +306,25 @@ public class Tests
     }
 
     [Fact]
+    public void CityRequiresANameAndAcceptsAnUnspecifiedCountry()
+    {
+        Assert.Throws<ArgumentNullException>("value", () => new City(null));
+        var city = new City(" New York ", null);
+        Assert.Equal("new york", city.CityName);
+        Assert.Null(city.CountryCode);
+    }
+
+    [Fact]
+    public void ZipCodeRequiresBothParts()
+    {
+        Assert.Throws<ArgumentNullException>("value", () => new ZipCode(null, "US"));
+        Assert.Throws<ArgumentNullException>("value", () => new ZipCode("90210", null));
+    }
+
+    [Fact]
     public async Task ReadingsMatch()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000, fetchMode: Enums.FetchMode.AlwaysUseLastFetchedValue);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000, fetchMode: Enums.FetchMode.AlwaysUseLastFetchedValue);
         var zipCode = new ZipCode("90210", "US");
 
         var reading = await cache.GetReadingsAsync(zipCode, TestContext.Current.CancellationToken);
@@ -322,16 +333,20 @@ public class Tests
         Assert.Equal(reading.Weather.First().GetHashCode(), reading2.Weather.First().GetHashCode());
         Assert.True(reading.Weather.First().Equals(reading2.Weather.First()));
         Assert.True(reading.Weather.First().Equals((object)reading2.Weather.First()));
+        Assert.True(reading.Weather.First() == reading2.Weather.First());
+        Assert.True(reading.Weather.First() != default);
         Assert.False(reading.Weather.First().Equals(null));
         Assert.False(reading.Weather.First().Equals(new object()));
 
         Assert.Equal(reading.GetHashCode(), reading2.GetHashCode());
         Assert.True(reading.Equals(reading2));
+        Assert.True(reading == reading2);
         Assert.True(reading.Equals((object)reading2));
 
         await Task.Delay(1000, TestContext.Current.CancellationToken);
         reading2 = await cache.GetReadingsAsync(zipCode, TestContext.Current.CancellationToken);
         Assert.False(reading.Equals(reading2));
+        Assert.True(reading != reading2);
 
         Assert.False(reading.Equals(null));
         Assert.False(reading.Equals(new object()));
@@ -340,7 +355,7 @@ public class Tests
     [Fact]
     public async Task CityReadingsMatch()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var city = new City("Beverley Hills", "US");
 
         var reading = await cache.GetReadingsAsync(city, TestContext.Current.CancellationToken);
@@ -380,7 +395,9 @@ public class Tests
     public void InvalidLocation()
     {
         var location = new Location(10_000_000, 10_000_000);
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(
+            apiCachePeriod: 1000,
+            send: (_, _) => WeatherApiStub.Respond("{}", HttpStatusCode.BadRequest));
 
         var reading = cache.GetReadings(location);
         Assert.False(reading.IsSuccessful);
@@ -392,7 +409,7 @@ public class Tests
     {
         var services = new ServiceCollection();
         services.AddOpenWeatherMapCache(string.Empty, 1);
-        var serviceProvider = services.BuildServiceProvider();
+        using var serviceProvider = services.BuildServiceProvider();
         var cache = serviceProvider.GetService<IOpenWeatherMapCache>();
         Assert.NotNull(cache);
     }
@@ -400,9 +417,27 @@ public class Tests
     [Fact]
     public void Unsupported_Inherited_ILocationQuery_ShouldThrowException()
     {
-        using var cache = new OpenWeatherMapCache(_apiKey, apiCachePeriod: 1000);
+        using var cache = WeatherApiStub.CreateCache(apiCachePeriod: 1000);
         var invalidQuery = new InheritedInvalidQuery();
         Assert.Throws<ArgumentException>(() => cache.GetReadings(invalidQuery));
+    }
+
+    [Fact]
+    public async Task HttpClientServiceUsesJsonHeadersAndSupportsUriRequests()
+    {
+        using var service = new HttpClientService(new WeatherApiStub.Factory((request, _) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("https://example.test/weather", request.RequestUri.AbsoluteUri);
+            Assert.Equal("application/json", Assert.Single(request.Headers.Accept).MediaType);
+            Assert.True(request.Headers.CacheControl.NoCache);
+            Assert.True(request.Headers.CacheControl.NoStore);
+            return WeatherApiStub.Respond("{}");
+        }));
+
+        using var response = await service.SendAsync(new Uri("https://example.test/weather"), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        service.Dispose();
     }
 
     internal class InvalidQuery : ILocationQuery

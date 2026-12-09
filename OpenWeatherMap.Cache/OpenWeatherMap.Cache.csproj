@@ -52,6 +52,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OpenWeatherMap.Cache.Tests">
+      <Key Condition="'$(SignAssembly)' == 'true'">002400000480000094000000060200000024000052534131000400000100010005811ca88fc4c2041c2b2d9514cfad572e3c308b9aace6faf4edac3021f4fb0b8c6f03242fdaddd2448497a0b9ef29ee88e8097d858e7090a1ee35c04146eb923879bfb91ffad32f7ba75057f83c7766d96092dd365585b59035980234456613b5c7fbb6857b089f2367fd83b8c2f8231d2058348759b0e9e879e4f83e8943b9</Key>
+    </InternalsVisibleTo>
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="AsyncKeyedLock" />
     <PackageReference Include="DotNet.ReproducibleBuilds" PrivateAssets="All" />
     <PackageReference Include="UnitsNet" />

@@ -9,18 +9,10 @@ namespace OpenWeatherMap.Cache.Models;
 /// Class for exceptions during API calls.
 /// </summary>
 [Serializable]
+#pragma warning disable CA1032 // Implement standard exception constructors
 public sealed class OpenWeatherMapCacheException : Exception
+#pragma warning restore CA1032 // Implement standard exception constructors
 {
-    internal OpenWeatherMapCacheException()
-        : base("Exception during API call.")
-    {
-    }
-
-    internal OpenWeatherMapCacheException(string message)
-        : base($"Exception during API call: {message}")
-    {
-    }
-
     internal OpenWeatherMapCacheException(string message, Exception innerException)
         : base($"Exception during API call: {message}", innerException)
     {
