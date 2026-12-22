@@ -27,7 +27,14 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                framework: [net8.0, net9.0, net10.0, net11.0]
+                include:
+                    -   framework: net8.0
+                        additionalSdk: 8.0.x
+                    -   framework: net9.0
+                        additionalSdk: 9.0.x
+                    -   framework: net10.0
+                        additionalSdk: 10.0.x
+                    -   framework: net11.0
 
         steps:
             -   uses: actions/checkout@v4
@@ -36,9 +43,11 @@ jobs:
                 uses: actions/setup-dotnet@v4
                 with:
                     global-json-file: global.json
-                    dotnet-version: 11.0.101
+                    dotnet-version: ${{ matrix.additionalSdk }}
 
             -   name: Run tests
+                env:
+                    DOTNET_ROLL_FORWARD: LatestPatch
                 run: >-
                     dotnet test --project OpenWeatherMap.Cache.Tests/OpenWeatherMap.Cache.Tests.csproj
                     --framework ${{ matrix.framework }}
@@ -49,11 +58,31 @@ jobs:
                     --coverage-output ${{ matrix.framework }}.cobertura.xml
                     --results-directory "${{ github.workspace }}/coverage"
 
-            -   name: Code Coverage
+            -   name: Save coverage report
+                uses: actions/upload-artifact@v7
+                with:
+                    name: coverage-${{ matrix.framework }}
+                    path: coverage/${{ matrix.framework }}.cobertura.xml
+                    if-no-files-found: error
+
+    coverage:
+        needs: test
+        runs-on: windows-latest
+
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Collect coverage reports
+                uses: actions/download-artifact@v8
+                with:
+                    pattern: coverage-net*
+                    path: coverage
+                    merge-multiple: true
+
+            -   name: Upload combined coverage to Codecov
                 uses: codecov/codecov-action@v5
                 with:
                     token: ${{ secrets.CODECOV_TOKEN }}
-                    name: ${{ matrix.framework }}
-                    files: coverage/${{ matrix.framework }}.cobertura.xml
+                    files: coverage/net8.0.cobertura.xml,coverage/net9.0.cobertura.xml,coverage/net10.0.cobertura.xml,coverage/net11.0.cobertura.xml
                     disable_search: true
                     fail_ci_if_error: true
